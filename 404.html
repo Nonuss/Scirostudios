@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Diesen Gipfel gibt es nicht · Sciro Studios</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1b1f3b">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="seite-fehler">
+  <div class="sky" aria-hidden="true">
+    <div class="sky__night"></div>
+    <div class="sky__stars"></div>
+  </div>
+  <canvas class="world" aria-hidden="true"></canvas>
+
+  <header class="nav">
+    <a class="nav__brand" href="/" aria-label="Sciro Studios, zur Startseite">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-mark"/></svg>
+      <span class="nav__name">Sciro<span> Studios</span></span>
+    </a>
+  </header>
+
+  <main class="fehler">
+    <p class="fehler__zahl" aria-hidden="true">404</p>
+    <div class="fehler__inhalt">
+      <h1 class="fehler__titel">Diesen Gipfel gibt es nicht.</h1>
+      <p class="fehler__text">Die Seite ist weg oder hat nie existiert. Der Berg dahinter ist neu, nur für dich gebaut.</p>
+      <a class="knopf" data-magnet="8" href="/">
+        <span class="knopf__text">Zurück ins Tal</span>
+      </a>
+    </div>
+  </main>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <mask id="logo-spur" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+        <rect width="64" height="64" fill="#fff"/>
+        <path d="M33.5 13.5C24 18 22.5 27 31.5 32.5S40 47 26 57" fill="none" stroke="#000" stroke-width="4.6" stroke-linecap="round"/>
+      </mask>
+      <symbol id="logo-mark" viewBox="0 0 64 64">
+        <path d="M2 58 25.5 12l5.5 8.5L35 14l27 44Z" fill="currentColor" mask="url(#logo-spur)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <script type="module" src="/src/neben.js"></script>
+</body>
+</html>

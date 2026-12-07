@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://scirostudios.com/sitemap.xml

@@ -1,0 +1,303 @@
+// Gebirge im Alpenglühen: ein Canvas, Höhen aus Rauschen im Vertex-Shader.
+// Der Zeiger führt das Licht, ein Klick schickt eine Welle los, hinter der ein neuer Berg wächst.
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Mesh,
+  Vector2, Vector3, Color, Raycaster, Plane, LinearSRGBColorSpace,
+} from 'three';
+
+const NOISE = /* glsl */ `
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec2 mod289(vec2 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec3 permute(vec3 x){return mod289(((x*34.0)+1.0)*x);}
+float snoise(vec2 v){
+  const vec4 C=vec4(0.211324865405187,0.366025403784439,-0.577350269189626,0.024390243902439);
+  vec2 i=floor(v+dot(v,C.yy)); vec2 x0=v-i+dot(i,C.xx);
+  vec2 i1=(x0.x>x0.y)?vec2(1.0,0.0):vec2(0.0,1.0);
+  vec4 x12=x0.xyxy+C.xxzz; x12.xy-=i1; i=mod289(i);
+  vec3 p=permute(permute(i.y+vec3(0.0,i1.y,1.0))+i.x+vec3(0.0,i1.x,1.0));
+  vec3 m=max(0.5-vec3(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),0.0);
+  m=m*m; m=m*m;
+  vec3 x=2.0*fract(p*C.www)-1.0; vec3 h=abs(x)-0.5; vec3 ox=floor(x+0.5); vec3 a0=x-ox;
+  m*=1.79284291400159-0.85373472095314*(a0*a0+h*h);
+  vec3 g; g.x=a0.x*x0.x+h.x*x0.y; g.yz=a0.yz*x12.xz+h.yz*x12.yw;
+  return 130.0*dot(m,g);
+}
+`;
+
+const HEIGHT = /* glsl */ `
+uniform float uDetail;
+// Grate wie in den Kalkalpen: gefaltetes Rauschen, Gewicht folgt dem letzten Grat
+float ridged(vec2 p){
+  float sum=0.0, amp=0.55, freq=1.0, w=1.0;
+  mat2 rot=mat2(0.8,-0.6,0.6,0.8);
+  for(int i=0;i<7;i++){
+    if(float(i)>=uDetail) break;
+    float n=1.0-abs(snoise(p*freq));
+    n=n*n;
+    sum+=n*amp*w;
+    w=clamp(n*1.6,0.0,1.0);
+    p=rot*p; freq*=2.03; amp*=0.5;
+  }
+  return sum;
+}
+float terrain(vec2 xz, float seed){
+  vec2 off=vec2(seed*17.31, seed*-9.73);
+  // leichte Verwirbelung, damit Grate nicht im Raster laufen
+  vec2 q=xz*0.0105+off;
+  q+=vec2(snoise(q*0.6+3.1),snoise(q*0.6-7.7))*0.22;
+  float r=ridged(q);
+  float big=snoise(xz*0.0048+off*0.37)*0.5+0.5;
+  // Hülle: vorne Tal, nach hinten immer höhere Ketten
+  float far=smoothstep(4.0,-165.0,xz.y);
+  float amp=mix(2.5,50.0,pow(far,1.15));
+  float side=1.0-0.42*exp(-(xz.x*xz.x)/(2.0*34.0*34.0))*smoothstep(-160.0,-30.0,xz.y);
+  // ein Massiv seitlich im Mittelgrund, Seite wechselt mit dem Seed
+  float sx=mod(seed,2.0)<1.0? -1.0 : 1.0;
+  vec2 m=xz-vec2(sx*62.0,-62.0);
+  float massif=exp(-dot(m,m)/(2.0*30.0*30.0));
+  float h=(r*0.8+big*0.4)*(amp*side+massif*26.0);
+  float floorHills=(snoise(xz*0.03+off)*0.5+0.5)*1.4;
+  return h+floorHills-1.0;
+}
+`;
+
+const vertex = /* glsl */ `
+${NOISE}
+${HEIGHT}
+uniform float uSeedA, uSeedB, uAFlat, uRadius, uWidth, uRise, uMorphing;
+uniform vec2 uOrigin;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying float vRing;
+varying float vTrail;
+varying float vH;
+
+float heightAt(vec2 xz){
+  float hb=terrain(xz,uSeedB);
+  if(uMorphing<0.5) return hb*uRise;
+  float ha=uAFlat>0.5? -1.0 : terrain(xz,uSeedA);
+  float d=distance(xz,uOrigin);
+  float k=smoothstep(uRadius,uRadius-uWidth,d);
+  return mix(ha,hb,k)*uRise;
+}
+
+void main(){
+  vec3 p=(modelMatrix*vec4(position,1.0)).xyz;
+  float e=0.55;
+  float h=heightAt(p.xz);
+  float hx=heightAt(p.xz+vec2(e,0.0));
+  float hz=heightAt(p.xz+vec2(0.0,e));
+  vNormal=normalize(vec3(h-hx,e,h-hz));
+  p.y=h;
+  vWorld=p;
+  vH=h;
+  float d=distance(p.xz,uOrigin);
+  vRing=uMorphing>0.5? exp(-abs(d-uRadius)/2.2) : 0.0;
+  vTrail=uMorphing>0.5? smoothstep(uRadius-uWidth*3.0,uRadius,d)*step(d,uRadius) : 0.0;
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);
+}
+`;
+
+const fragment = /* glsl */ `
+${NOISE}
+uniform vec3 uSunDir, uSunCol, uFog, uShadow, uLift, uRock, uSnow, uRingCol;
+uniform float uNight, uFogDensity;
+uniform vec3 uCam;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying float vRing;
+varying float vTrail;
+varying float vH;
+
+void main(){
+  vec3 n=normalize(vNormal);
+  float slope=1.0-n.y;
+  float grain=snoise(vWorld.xz*0.22)*0.5+snoise(vWorld.xz*0.9)*0.25;
+  // Schnee bleibt auf flachen, hohen Stellen liegen
+  float snowLine=18.0+grain*5.0;
+  float snow=smoothstep(snowLine,snowLine+6.0,vH)*smoothstep(0.62,0.38,slope+grain*0.06);
+  vec3 albedo=mix(uRock*(0.85+grain*0.25),uSnow,snow);
+  float diff=max(dot(n,uSunDir),0.0);
+  // weiche Kante zwischen Licht und Schatten, wie Abendlicht am Grat
+  float wrap=smoothstep(-0.12,0.35,dot(n,uSunDir));
+  vec3 amb=mix(uShadow*0.8,uLift*0.9,n.y*0.5+0.5);
+  // Alpenglühen: nur was hoch genug ist, fängt noch Sonne
+  float reach=smoothstep(3.0,26.0,vH+grain*2.0);
+  vec3 col=albedo*(amb+uSunCol*(diff*1.15+wrap*0.28)*reach);
+  // Dunst im Tal, kühl und dunkel
+  float mist=smoothstep(5.0,-1.0,vH)*0.5;
+  col=mix(col,uShadow*1.25,mist);
+  // Welle: der Code zieht Höhenlinien, dann wird Fels daraus
+  float lines=1.0-smoothstep(0.0,0.09,abs(fract(vH*0.5)-0.5)-0.38);
+  col+=uRingCol*vRing*1.25;
+  col=mix(col,uRingCol*0.85,lines*vTrail*0.75);
+  float dist=distance(vWorld,uCam);
+  float f=1.0-exp(-pow(dist*uFogDensity,1.35));
+  // Gipfel ragen aus dem Dunst
+  f*=mix(1.0,0.42,smoothstep(8.0,46.0,vH));
+  col=mix(col,uFog,clamp(f,0.0,1.0));
+  gl_FragColor=vec4(col,1.0);
+}
+`;
+
+const hex = (h) => new Color(h);
+// Palette (Rohwerte, sRGB wie im CSS)
+const P = {
+  indigo: hex('#1b1f3b'), violet: hex('#454ade'), magenta: hex('#b14aed'),
+  orchid: hex('#c874d9'), petal: hex('#e1bbc9'), night: hex('#0d0e20'),
+};
+const mixC = (a, b, t) => a.clone().lerp(b, t);
+
+export function canWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch { return false; }
+}
+
+export function createTerrain(canvas, opts = {}) {
+  const small = matchMedia('(max-width: 767px)').matches;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = LinearSRGBColorSpace; // Werte kommen schon als sRGB aus dem Shader
+  renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(small ? 62 : 46, 1, 0.5, 600);
+  const camBase = new Vector3(0, small ? 8 : 6.5, 34);
+  const look = new Vector3(0, small ? 15 : 14, -60);
+
+  const seg = small ? [170, 150] : [300, 260];
+  const geo = new PlaneGeometry(300, 240, seg[0], seg[1]);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 0, -78);
+
+  const startSeed = opts.seed ?? (1 + Math.floor(Math.random() * 900));
+  const u = {
+    uSeedA: { value: startSeed }, uSeedB: { value: startSeed }, uAFlat: { value: 1 },
+    uRadius: { value: 0 }, uWidth: { value: 22 }, uRise: { value: 1 }, uMorphing: { value: 0 },
+    uOrigin: { value: new Vector2(0, -90) }, uDetail: { value: small ? 5 : 6 },
+    uSunDir: { value: new Vector3() }, uSunCol: { value: new Color() }, uFog: { value: new Color() },
+    uShadow: { value: new Color() }, uLift: { value: new Color() }, uRock: { value: new Color() },
+    uSnow: { value: new Color() }, uRingCol: { value: P.petal.clone() },
+    uNight: { value: 0 }, uFogDensity: { value: 0.0046 }, uCam: { value: new Vector3() },
+  };
+  const mesh = new Mesh(geo, new ShaderMaterial({ uniforms: u, vertexShader: vertex, fragmentShader: fragment }));
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+
+  // Zustand, den die Seite von außen setzt
+  const state = {
+    seed: startSeed,
+    light: new Vector2(0.62, 0.42), lightTarget: new Vector2(0.62, 0.42),
+    night: 0, nightTarget: 0, lift: 0, liftTarget: 0,
+    pointer: new Vector2(0, 0), pointerSmooth: new Vector2(0, 0),
+    running: false, morph: null, onSky: opts.onSky,
+  };
+
+  function setPalette(night) {
+    // Abend (0) bis Nacht (1). Licht kommt von hinter der Kamera, wie beim echten Alpenglühen:
+    // beleuchtete Flanken warm rosa, Schattenseiten kühl violett.
+    const lowSun = 1 - state.light.y; // tiefer Zeiger = tiefere Sonne = rosiger
+    const glow = mixC(new Color('#ffd6df'), mixC(P.petal, P.orchid, 0.45), lowSun * 0.85);
+    u.uSunCol.value.copy(glow).multiplyScalar((1.25 - lowSun * 0.15) * (1 - night * 0.94));
+    u.uShadow.value.copy(mixC(mixC(P.indigo, P.violet, 0.34), P.night, night * 0.75));
+    u.uLift.value.copy(mixC(mixC(P.violet, P.indigo, 0.35), P.indigo, night * 0.9));
+    u.uRock.value.copy(new Color('#8f8597'));
+    u.uSnow.value.copy(new Color('#f7f0f5')).multiplyScalar(1 - night * 0.5);
+    u.uFog.value.copy(mixC(mixC(P.petal, P.orchid, 0.12), mixC(P.indigo, P.violet, 0.15), night));
+    u.uFogDensity.value = 0.0046 - night * 0.0012;
+  }
+
+  function setSun() {
+    const az = (state.light.x - 0.5) * 2.1; // links bis rechts hinter dir
+    const el = 0.06 + state.light.y * 0.42;
+    u.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize();
+  }
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  resize();
+
+  const ray = new Raycaster();
+  const ground = new Plane(new Vector3(0, 1, 0), -8);
+  function pickOrigin(nx, ny) {
+    ray.setFromCamera(new Vector2(nx, ny), camera);
+    const hit = new Vector3();
+    if (!ray.ray.intersectPlane(ground, hit)) return new Vector2(0, -90);
+    return new Vector2(Math.max(-140, Math.min(140, hit.x)), Math.max(-190, Math.min(30, hit.z)));
+  }
+
+  // Neuer Berg: Welle vom Punkt aus, hinter ihr wächst die neue Landschaft
+  function regenerate({ nx = 0, ny = 0.1, flat = false, duration = 2.4, onDone } = {}) {
+    const next = flat ? state.seed : 1 + Math.floor(Math.random() * 900);
+    if (reduce && !flat) {
+      state.seed = next; u.uSeedA.value = next; u.uSeedB.value = next; u.uMorphing.value = 0;
+      onDone?.(next); return next;
+    }
+    if (state.morph) { u.uSeedA.value = u.uSeedB.value; }
+    u.uAFlat.value = flat ? 1 : 0;
+    u.uSeedB.value = next;
+    u.uOrigin.value.copy(pickOrigin(nx, ny));
+    u.uRadius.value = 0;
+    u.uMorphing.value = 1;
+    state.seed = next;
+    state.morph = { t0: performance.now(), duration: duration * 1000, onDone, next };
+    return next;
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    if (!state.running) return;
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const k = 1 - Math.exp(-dt * 3.2);
+    state.light.lerp(state.lightTarget, reduce ? 1 : k);
+    state.night += (state.nightTarget - state.night) * (reduce ? 1 : 1 - Math.exp(-dt * 4));
+    state.lift += (state.liftTarget - state.lift) * (reduce ? 1 : 1 - Math.exp(-dt * 6));
+    state.pointerSmooth.lerp(state.pointer, reduce ? 0 : 1 - Math.exp(-dt * 2.4));
+
+    if (state.morph) {
+      const m = state.morph;
+      const t = Math.min(1, (now - m.t0) / m.duration);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      u.uRadius.value = e * 300;
+      if (t >= 1) {
+        u.uSeedA.value = m.next; u.uAFlat.value = 0; u.uMorphing.value = 0;
+        state.morph = null; m.onDone?.(m.next);
+      }
+    }
+
+    setSun();
+    setPalette(state.night);
+    const time = now / 1000;
+    const drift = reduce ? 0 : 1;
+    camera.position.set(
+      camBase.x + state.pointerSmooth.x * 2.2 * drift + Math.sin(time * 0.11) * 0.8 * drift,
+      camBase.y + state.lift * 16 + state.pointerSmooth.y * 0.9 * drift + Math.sin(time * 0.17) * 0.25 * drift,
+      camBase.z - state.lift * 28,
+    );
+    camera.lookAt(look.x + state.pointerSmooth.x * 1.5 * drift, look.y + state.lift * 4, look.z);
+    u.uCam.value.copy(camera.position);
+    u.uNight.value = state.night;
+    state.onSky?.(state);
+    renderer.render(scene, camera);
+  }
+
+  return {
+    state, u, regenerate,
+    start() { if (state.running) return; state.running = true; last = performance.now(); requestAnimationFrame(frame); },
+    stop() { state.running = false; },
+    renderOnce() { const r = state.running; state.running = true; frame(performance.now()); state.running = r; },
+    intro(onDone) { regenerate({ nx: 0, ny: 0.25, flat: true, duration: reduce ? 0.01 : 2.2, onDone }); },
+    dispose() { state.running = false; ro.disconnect(); geo.dispose(); renderer.dispose(); },
+  };
+}

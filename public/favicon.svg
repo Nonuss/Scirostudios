@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <mask id="s" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#fff"/>
+      <path d="M33.5 13.5C24 18 22.5 27 31.5 32.5S40 47 26 57" fill="none" stroke="#000" stroke-width="4.6" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect width="64" height="64" rx="12" fill="#1b1f3b"/>
+  <g transform="translate(8 9) scale(.75)"><path d="M2 58 25.5 12l5.5 8.5L35 14l27 44Z" fill="#e1bbc9" mask="url(#s)"/></g>
+</svg>

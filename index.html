@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sciro Studios · Spiele für den Browser</title>
+  <meta name="description" content="Sciro Studios ist ein kleines Spielestudio aus Österreich. Unsere Spiele laufen direkt im Browser, ohne Download. Zum Beispiel das Skispiel Gipfelsturm.">
+  <meta name="theme-color" content="#1b1f3b">
+  <link rel="canonical" href="https://scirostudios.com/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sciro Studios">
+  <meta property="og:title" content="Sciro Studios · Spiele für den Browser">
+  <meta property="og:description" content="Kleines Spielestudio aus Österreich. Unsere Spiele laufen direkt im Browser, ohne Download.">
+  <meta property="og:url" content="https://scirostudios.com/">
+  <meta property="og:image" content="https://scirostudios.com/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/src/style.css">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Organization","name":"Sciro Studios","url":"https://scirostudios.com/","logo":"https://scirostudios.com/apple-touch-icon.png",
+   "sameAs":["https://www.instagram.com/gipfelsturmgame/","https://www.youtube.com/@gipfelsturmgame","https://www.tiktok.com/@gipfelsturm.the.g"]}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+
+  <div class="sky" aria-hidden="true">
+    <div class="sky__night"></div>
+    <div class="sky__stars"></div>
+  </div>
+  <canvas class="world" aria-hidden="true"></canvas>
+  <img class="world-still" src="/media/berg.webp" alt="" aria-hidden="true" width="1600" height="1000" hidden>
+
+  <header class="nav" data-nav>
+    <a class="nav__brand" href="#top" aria-label="Sciro Studios, zum Seitenanfang">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo-mark"/></svg>
+      <span class="nav__name">Sciro<span> Studios</span></span>
+    </a>
+    <nav class="nav__links" aria-label="Hauptnavigation">
+      <a class="textlink" href="#spiele">Spiele</a>
+      <a class="textlink" href="#studio">Studio</a>
+      <a class="textlink" href="#folgen">Folgen</a>
+    </nav>
+    <a class="knopf knopf--klein" data-magnet="5" href="https://gipfelsturm.scirostudios.com/" target="_blank" rel="noopener">
+      <span class="knopf__text">Gipfelsturm spielen</span>
+    </a>
+  </header>
+
+  <main id="inhalt">
+    <section class="hero" id="top" aria-labelledby="hero-titel">
+      <h1 class="hero__word" id="hero-titel">
+        <span class="vh">Sciro Studios</span>
+        <span class="hero__studios" aria-hidden="true">Studios</span>
+        <span class="hero__sciro" aria-hidden="true"><span class="zeile"><span class="zeile__in">Sciro</span></span></span>
+      </h1>
+      <div class="hero__stage" data-cursor="Neuer Berg" aria-hidden="true"></div>
+      <div class="hero__foot">
+        <p class="hero__lead">Kleines Spielestudio aus Österreich. Unsere Spiele laufen direkt im Browser, ohne Download.</p>
+        <div class="hero__actions">
+          <a class="knopf" data-magnet="10" href="https://gipfelsturm.scirostudios.com/" target="_blank" rel="noopener">
+            <span class="knopf__text">Gipfelsturm spielen</span>
+            <svg class="knopf__pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+          </a>
+          <button class="knopf knopf--leise" type="button" data-neuer-berg>
+            <svg class="knopf__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9.5 8l3.5 5.5L15.5 10 21 19Z"/></svg>
+            <span class="knopf__text">Neuer Berg</span>
+          </button>
+        </div>
+      </div>
+      <p class="hero__seed" aria-live="polite"><span class="mono">Berg</span> <span class="mono" data-seed>0</span></p>
+    </section>
+
+    <section class="manifest" aria-label="Was wir machen">
+      <div class="grat grat--oben" data-grat="11" aria-hidden="true"></div>
+      <p class="manifest__text" data-licht>Wir bauen Spiele für den Browser. Link öffnen, und du stehst am Berg.</p>
+    </section>
+
+    <section class="spiel" id="spiele" aria-labelledby="gipfelsturm-titel">
+      <div class="buehne" data-buehne>
+        <div class="buehne__bild" data-maske>
+          <video class="buehne__video" src="/media/gipfelsturm.mp4" poster="/media/gipfelsturm.webp" muted loop playsinline preload="metadata" aria-label="Spielszenen aus Gipfelsturm: Heli-Skiing, Tricks, Nachtrennen, Rail, Powder Slash und Abfahrt"></video>
+          <div class="buehne__schleier" aria-hidden="true"></div>
+        </div>
+        <div class="buehne__text">
+          <h2 class="buehne__titel" id="gipfelsturm-titel"><span class="zeile"><span class="zeile__in">Gipfelsturm</span></span></h2>
+          <p class="buehne__lead">Ein Skispiel mit vier Welten. Kostenlos, ohne Werbung, am PC und am Handy, und es läuft auch offline.</p>
+          <a class="knopf" data-magnet="10" href="https://gipfelsturm.scirostudios.com/" target="_blank" rel="noopener">
+            <span class="knopf__text">Gipfelsturm spielen</span>
+            <svg class="knopf__pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+          </a>
+        </div>
+        <button class="buehne__pause" type="button" data-video-schalter aria-pressed="false">
+          <span class="vh">Video anhalten</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M8 5v14M16 5v14"/><path class="i-play" d="M7 5v14l12-7Z"/></svg>
+        </button>
+      </div>
+
+      <div class="welten">
+        <h3 class="welten__titel">Vier Welten</h3>
+        <ul class="welten__liste" data-welten>
+          <li class="welt" data-clip="/media/modus-nacht.mp4" data-poster="/media/modus-nacht.webp">
+            <span class="welt__name">Rennen</span>
+            <p class="welt__text">Slalom, Riesentorlauf, Super-G und Abfahrt, auch bei Nacht unter Flutlicht. Gegner ist der Geist deiner Bestzeit.</p>
+          </li>
+          <li class="welt" data-clip="/media/modus-freeride.mp4" data-poster="/media/modus-freeride.webp">
+            <span class="welt__name">Freeride</span>
+            <p class="welt__text">Ein endloser Berg mit Bergdörfern und eingeschneiten Holzhackerhütten. Über das Dach fahren, vom First abspringen.</p>
+          </li>
+          <li class="welt" data-clip="/media/modus-rail.mp4" data-poster="/media/modus-rail.webp">
+            <span class="welt__name">Freestyle</span>
+            <p class="welt__text">Acht Sprungarten, Rails und Boxen, dazu zehn Spezialtricks bis zum Triple Cork.</p>
+          </li>
+          <li class="welt" data-clip="/media/modus-heli.mp4" data-poster="/media/modus-heli.webp">
+            <span class="welt__name">Heli-Skiing</span>
+            <p class="welt__text">Ein ganzes Gebirge, der Absprung ist frei wählbar. Gewertet wird wie bei einem Freeride-Contest, und manchmal reißt hinter dir der Hang.</p>
+          </li>
+        </ul>
+        <div class="vorschau" aria-hidden="true"><video muted loop playsinline preload="none"></video></div>
+      </div>
+    </section>
+
+    <section class="naechster" aria-labelledby="naechster-titel">
+      <div class="naechster__berg" aria-hidden="true">
+        <svg viewBox="0 0 1200 420" preserveAspectRatio="none"><path data-silhouette d=""/></svg>
+        <div class="naechster__nebel"></div>
+      </div>
+      <div class="naechster__text">
+        <h2 id="naechster-titel">Der nächste Berg</h2>
+        <p>Am nächsten Spiel wird schon gebaut. Was es wird, zeigen wir zuerst auf Instagram, YouTube und TikTok.</p>
+      </div>
+    </section>
+
+    <section class="studio" id="studio" aria-labelledby="studio-titel">
+      <h2 class="studio__titel" id="studio-titel">Aus Code gebaut</h2>
+      <div class="studio__spalte">
+        <p>Sciro Studios ist ein kleines Spielestudio aus Österreich. Wir bauen alles selbst, von der Fahrphysik bis zum Pulverschnee, und alles läuft mit Three.js direkt im Browser.</p>
+        <p>Viele Pisten und Berge erzeugt der Code bei jeder Fahrt neu. So wie die Berge ganz oben auf dieser Seite: Jeder Klick baut einen anderen.</p>
+      </div>
+    </section>
+
+    <section class="folgen" id="folgen" aria-labelledby="folgen-titel">
+      <h2 class="folgen__titel" id="folgen-titel">Folgen</h2>
+      <ul class="folgen__liste">
+        <li><a class="kanal" href="https://www.instagram.com/gipfelsturmgame/" target="_blank" rel="noopener">
+          <span class="kanal__name">Instagram</span><span class="kanal__handle mono">@gipfelsturmgame</span>
+          <svg class="kanal__pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>
+        <li><a class="kanal" href="https://www.youtube.com/@gipfelsturmgame" target="_blank" rel="noopener">
+          <span class="kanal__name">YouTube</span><span class="kanal__handle mono">@gipfelsturmgame</span>
+          <svg class="kanal__pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>
+        <li><a class="kanal" href="https://www.tiktok.com/@gipfelsturm.the.g" target="_blank" rel="noopener">
+          <span class="kanal__name">TikTok</span><span class="kanal__handle mono">@gipfelsturm.the.g</span>
+          <svg class="kanal__pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>
+      </ul>
+      <div class="post">
+        <a class="textlink post__mail" href="mailto:gipfelsturmgame@gmail.com">gipfelsturmgame@gmail.com</a>
+        <button class="knopf knopf--leise knopf--mini" type="button" data-kopieren="gipfelsturmgame@gmail.com"><span class="knopf__text">Kopieren</span></button>
+        <span class="post__status" role="status"></span>
+      </div>
+      <div class="grat grat--unten" data-grat="29" aria-hidden="true"></div>
+    </section>
+  </main>
+
+  <footer class="finale" aria-labelledby="finale-titel">
+    <p class="finale__word" aria-hidden="true">Sciro</p>
+    <div class="finale__stage" data-cursor="Neuer Berg" aria-hidden="true"></div>
+    <div class="finale__inhalt">
+      <h2 class="finale__titel" id="finale-titel">Die Sonne ist weg. Die Piste ist offen.</h2>
+      <a class="knopf" data-magnet="10" href="https://gipfelsturm.scirostudios.com/" target="_blank" rel="noopener">
+        <span class="knopf__text">Gipfelsturm spielen</span>
+        <svg class="knopf__pfeil" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+    </div>
+    <div class="finale__leiste">
+      <span>© 2026 Sciro Studios</span>
+      <a class="textlink" href="/impressum.html">Impressum</a>
+      <a class="textlink" href="/impressum.html#datenschutz">Datenschutz</a>
+    </div>
+  </footer>
+
+  <div class="zeiger" aria-hidden="true"><span class="zeiger__punkt"></span><span class="zeiger__label"></span></div>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <mask id="logo-spur" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+        <rect width="64" height="64" fill="#fff"/>
+        <path d="M33.5 13.5C24 18 22.5 27 31.5 32.5S40 47 26 57" fill="none" stroke="#000" stroke-width="4.6" stroke-linecap="round"/>
+      </mask>
+      <symbol id="logo-mark" viewBox="0 0 64 64">
+        <path d="M2 58 25.5 12l5.5 8.5L35 14l27 44Z" fill="currentColor" mask="url(#logo-spur)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
