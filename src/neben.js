@@ -47,5 +47,5 @@ if (canvas) {
         berg.state.pointer.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1));
       }, { passive: true });
     }
-  });
+  }).catch(() => { canvas.hidden = true; }); // ohne Gebirge bleibt der Abendhimmel
 }

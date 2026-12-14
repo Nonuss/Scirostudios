@@ -1,9 +1,10 @@
 // Gebirge im Alpenglühen: ein Canvas, Höhen aus Rauschen im Vertex-Shader.
 // Der Zeiger führt das Licht, ein Klick schickt eine Welle los, hinter der ein neuer Berg wächst.
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Mesh,
+  WebGLRenderer, Scene, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Mesh, BufferAttribute,
   Vector2, Vector3, Color, Raycaster, Plane, LinearSRGBColorSpace,
 } from 'three';
+import { raster, koernung } from './hoehen.js';
 
 const NOISE = /* glsl */ `
 vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -24,74 +25,31 @@ float snoise(vec2 v){
 }
 `;
 
-const HEIGHT = /* glsl */ `
-uniform float uDetail;
-// Grate wie in den Kalkalpen: gefaltetes Rauschen, Gewicht folgt dem letzten Grat
-float ridged(vec2 p){
-  float sum=0.0, amp=0.55, freq=1.0, w=1.0;
-  mat2 rot=mat2(0.8,-0.6,0.6,0.8);
-  for(int i=0;i<7;i++){
-    if(float(i)>=uDetail) break;
-    float n=1.0-abs(snoise(p*freq));
-    n=n*n;
-    sum+=n*amp*w;
-    w=clamp(n*1.6,0.0,1.0);
-    p=rot*p; freq*=2.03; amp*=0.5;
-  }
-  return sum;
-}
-float terrain(vec2 xz, float seed){
-  vec2 off=vec2(seed*17.31, seed*-9.73);
-  // leichte Verwirbelung, damit Grate nicht im Raster laufen
-  vec2 q=xz*0.0105+off;
-  q+=vec2(snoise(q*0.6+3.1),snoise(q*0.6-7.7))*0.22;
-  float r=ridged(q);
-  float big=snoise(xz*0.0048+off*0.37)*0.5+0.5;
-  // Hülle: vorne Tal, nach hinten immer höhere Ketten
-  float far=smoothstep(4.0,-165.0,xz.y);
-  float amp=mix(2.5,50.0,pow(far,1.15));
-  float side=1.0-0.42*exp(-(xz.x*xz.x)/(2.0*34.0*34.0))*smoothstep(-160.0,-30.0,xz.y);
-  // ein Massiv seitlich im Mittelgrund, Seite wechselt mit dem Seed
-  float sx=mod(seed,2.0)<1.0? -1.0 : 1.0;
-  vec2 m=xz-vec2(sx*62.0,-62.0);
-  float massif=exp(-dot(m,m)/(2.0*30.0*30.0));
-  float h=(r*0.8+big*0.4)*(amp*side+massif*26.0);
-  float floorHills=(snoise(xz*0.03+off)*0.5+0.5)*1.4;
-  return h+floorHills-1.0;
-}
-`;
-
 const vertex = /* glsl */ `
-${NOISE}
-${HEIGHT}
-uniform float uSeedA, uSeedB, uAFlat, uRadius, uWidth, uRise, uMorphing;
+attribute float aHA, aHB, aGrain;
+attribute vec3 aNA, aNB;
+uniform float uAFlat, uRadius, uWidth, uMorphing;
 uniform vec2 uOrigin;
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vRing;
 varying float vTrail;
 varying float vH;
-
-float heightAt(vec2 xz){
-  float hb=terrain(xz,uSeedB);
-  if(uMorphing<0.5) return hb*uRise;
-  float ha=uAFlat>0.5? -1.0 : terrain(xz,uSeedA);
-  float d=distance(xz,uOrigin);
-  float k=smoothstep(uRadius,uRadius-uWidth,d);
-  return mix(ha,hb,k)*uRise;
-}
+varying float vGrain;
 
 void main(){
   vec3 p=(modelMatrix*vec4(position,1.0)).xyz;
-  float e=0.55;
-  float h=heightAt(p.xz);
-  float hx=heightAt(p.xz+vec2(e,0.0));
-  float hz=heightAt(p.xz+vec2(0.0,e));
-  vNormal=normalize(vec3(h-hx,e,h-hz));
+  float d=distance(p.xz,uOrigin);
+  // Hinter der Welle steht der neue Berg (B), davor der alte (A) oder die Ebene
+  float k=uMorphing>0.5? smoothstep(uRadius,uRadius-uWidth,d) : 1.0;
+  float ha=uAFlat>0.5? -1.0 : aHA;
+  vec3 na=uAFlat>0.5? vec3(0.0,1.0,0.0) : aNA;
+  float h=mix(ha,aHB,k);
+  vNormal=normalize(mix(na,aNB,k));
   p.y=h;
   vWorld=p;
   vH=h;
-  float d=distance(p.xz,uOrigin);
+  vGrain=aGrain;
   vRing=uMorphing>0.5? exp(-abs(d-uRadius)/2.2) : 0.0;
   vTrail=uMorphing>0.5? smoothstep(uRadius-uWidth*3.0,uRadius,d)*step(d,uRadius) : 0.0;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);
@@ -108,11 +66,15 @@ varying vec3 vNormal;
 varying float vRing;
 varying float vTrail;
 varying float vH;
+varying float vGrain;
 
 void main(){
   vec3 n=normalize(vNormal);
   float slope=1.0-n.y;
-  float grain=snoise(vWorld.xz*0.22)*0.5+snoise(vWorld.xz*0.9)*0.25;
+  float grain=vGrain;
+  #ifdef FEIN
+  grain+=snoise(vWorld.xz*0.9)*0.25;
+  #endif
   // Schnee bleibt auf flachen, hohen Stellen liegen
   float snowLine=18.0+grain*5.0;
   float snow=smoothstep(snowLine,snowLine+6.0,vH)*smoothstep(0.62,0.38,slope+grain*0.06);
@@ -157,33 +119,79 @@ export function canWebGL() {
 
 export function createTerrain(canvas, opts = {}) {
   const small = matchMedia('(max-width: 767px)').matches;
+  // Touch-Geräte und schmale Fenster bekommen die leichte Fassung: weniger Pixel, gröberes Raster
+  const leicht = small || matchMedia('(hover: none), (pointer: coarse)').matches;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: leicht ? 'default' : 'high-performance' });
   renderer.outputColorSpace = LinearSRGBColorSpace; // Werte kommen schon als sRGB aus dem Shader
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, leicht ? 1.5 : 2));
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(small ? 62 : 46, 1, 0.5, 600);
   const camBase = new Vector3(0, small ? 8 : 6.5, 34);
   const look = new Vector3(0, small ? 15 : 14, -60);
 
-  const seg = small ? [170, 150] : [300, 260];
+  const seg = leicht ? [170, 150] : [300, 260];
+  const oktaven = leicht ? 5 : 6;
   const geo = new PlaneGeometry(300, 240, seg[0], seg[1]);
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, 0, -78);
+  const pos = geo.attributes.position.array;
+  const anzahl = (seg[0] + 1) * (seg[1] + 1);
+  const attr = (n) => new BufferAttribute(new Float32Array(anzahl * n), n);
+  const hA = attr(1), hB = attr(1), nA = attr(3), nB = attr(3), grain = attr(1);
+  geo.setAttribute('aHA', hA); geo.setAttribute('aHB', hB);
+  geo.setAttribute('aNA', nA); geo.setAttribute('aNB', nB);
+  geo.setAttribute('aGrain', grain);
+  koernung(pos, anzahl, grain.array);
+  hB.array.fill(-1);
+  for (let i = 0; i < anzahl; i++) nB.array[i * 3 + 1] = 1;
+
+  // Berge rechnet ein Hintergrund-Thread, damit Seite und Bild flüssig bleiben.
+  // Ohne Worker (sehr alte Browser) wird direkt gerechnet.
+  let ofen = null, auftragNr = 0;
+  const offen = new Map();
+  const direkt = (seed) => {
+    const h = new Float32Array(anzahl), n = new Float32Array(anzahl * 3);
+    raster(pos, anzahl, seed, oktaven, h, n);
+    return { h, n };
+  };
+  try {
+    ofen = new Worker(new URL('./backofen.js', import.meta.url), { type: 'module' });
+    ofen.postMessage({ pos: new Float32Array(pos) });
+    ofen.onmessage = ({ data }) => { const a = offen.get(data.auftrag); offen.delete(data.auftrag); a?.ok(data); };
+    ofen.onerror = () => {
+      ofen = null;
+      offen.forEach((a) => a.ok(direkt(a.seed)));
+      offen.clear();
+    };
+  } catch { ofen = null; }
+  const rechne = (seed) => new Promise((ok) => {
+    if (!ofen) { ok(direkt(seed)); return; }
+    const nr = ++auftragNr;
+    offen.set(nr, { ok, seed });
+    ofen.postMessage({ auftrag: nr, seed, oktaven, anzahl });
+  });
+  // Neuer Berg wird B; A übernimmt vorher, was gerade zu sehen ist
+  const setzeB = ({ h, n }, behalten) => {
+    if (behalten) { hA.array.set(hB.array); nA.array.set(nB.array); hA.needsUpdate = true; nA.needsUpdate = true; }
+    hB.array.set(h); nB.array.set(n);
+    hB.needsUpdate = true; nB.needsUpdate = true;
+  };
 
   const startSeed = opts.seed ?? (1 + Math.floor(Math.random() * 900));
+  const bereit = rechne(startSeed).then((d) => setzeB(d, false));
   const u = {
-    uSeedA: { value: startSeed }, uSeedB: { value: startSeed }, uAFlat: { value: 1 },
-    uRadius: { value: 0 }, uWidth: { value: 22 }, uRise: { value: 1 }, uMorphing: { value: 0 },
-    uOrigin: { value: new Vector2(0, -90) }, uDetail: { value: small ? 5 : 6 },
+    uAFlat: { value: 1 },
+    uRadius: { value: 0 }, uWidth: { value: 22 }, uMorphing: { value: 0 },
+    uOrigin: { value: new Vector2(0, -90) },
     uSunDir: { value: new Vector3() }, uSunCol: { value: new Color() }, uFog: { value: new Color() },
     uShadow: { value: new Color() }, uLift: { value: new Color() }, uRock: { value: new Color() },
     uSnow: { value: new Color() }, uRingCol: { value: P.petal.clone() },
     uNight: { value: 0 }, uFogDensity: { value: 0.0046 }, uCam: { value: new Vector3() },
   };
-  const mesh = new Mesh(geo, new ShaderMaterial({ uniforms: u, vertexShader: vertex, fragmentShader: fragment }));
+  const mesh = new Mesh(geo, new ShaderMaterial({ uniforms: u, vertexShader: vertex, fragmentShader: fragment, defines: leicht ? {} : { FEIN: 1 } }));
   mesh.frustumCulled = false;
   scene.add(mesh);
 
@@ -237,20 +245,22 @@ export function createTerrain(canvas, opts = {}) {
   }
 
   // Neuer Berg: Welle vom Punkt aus, hinter ihr wächst die neue Landschaft
+  let wunsch = 0;
   function regenerate({ nx = 0, ny = 0.1, flat = false, duration = 2.4, onDone } = {}) {
     const next = flat ? state.seed : 1 + Math.floor(Math.random() * 900);
-    if (reduce && !flat) {
-      state.seed = next; u.uSeedA.value = next; u.uSeedB.value = next; u.uMorphing.value = 0;
-      onDone?.(next); return next;
-    }
-    if (state.morph) { u.uSeedA.value = u.uSeedB.value; }
-    u.uAFlat.value = flat ? 1 : 0;
-    u.uSeedB.value = next;
-    u.uOrigin.value.copy(pickOrigin(nx, ny));
-    u.uRadius.value = 0;
-    u.uMorphing.value = 1;
     state.seed = next;
-    state.morph = { t0: performance.now(), duration: duration * 1000, onDone, next };
+    const nr = ++wunsch;
+    const los = (daten) => {
+      if (nr !== wunsch) return; // ein neuerer Wunsch war schneller
+      if (daten) setzeB(daten, true);
+      if (reduce && !flat) { u.uAFlat.value = 0; u.uMorphing.value = 0; onDone?.(next); return; }
+      u.uAFlat.value = flat ? 1 : 0;
+      u.uOrigin.value.copy(pickOrigin(nx, ny));
+      u.uRadius.value = 0;
+      u.uMorphing.value = 1;
+      state.morph = { t0: performance.now(), duration: duration * 1000, onDone, next };
+    };
+    if (flat) bereit.then(() => los(null)); else rechne(next).then(los);
     return next;
   }
 
@@ -271,7 +281,7 @@ export function createTerrain(canvas, opts = {}) {
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       u.uRadius.value = e * 300;
       if (t >= 1) {
-        u.uSeedA.value = m.next; u.uAFlat.value = 0; u.uMorphing.value = 0;
+        u.uAFlat.value = 0; u.uMorphing.value = 0;
         state.morph = null; m.onDone?.(m.next);
       }
     }
@@ -298,6 +308,6 @@ export function createTerrain(canvas, opts = {}) {
     stop() { state.running = false; },
     renderOnce() { const r = state.running; state.running = true; frame(performance.now()); state.running = r; },
     intro(onDone) { regenerate({ nx: 0, ny: 0.25, flat: true, duration: reduce ? 0.01 : 2.2, onDone }); },
-    dispose() { state.running = false; ro.disconnect(); geo.dispose(); renderer.dispose(); },
+    dispose() { state.running = false; ofen?.terminate(); ro.disconnect(); geo.dispose(); renderer.dispose(); },
   };
 }

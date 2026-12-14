@@ -7,6 +7,8 @@ import { fuellung, linkLinien, zeiger, kopieren } from './ui.js';
 import { ridgePath, ridgeHeights, rng } from './ridge.js';
 
 gsap.registerPlugin(ScrollTrigger);
+// Adressleiste am Handy ein- und ausblenden löst kein Neuberechnen aller Scroll-Effekte aus
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -36,8 +38,9 @@ const sil = $('[data-silhouette]');
 if (sil) sil.setAttribute('d', ridgePath(53, 1200, 420, 64));
 
 /* ---------- Sanftes Scrollen ---------- */
+// Nur mit Maus: am Handy scrollt der Finger selbst weich, Lenis wäre dort nur Zusatzarbeit pro Bild
 let lenis = null;
-if (!ruhig) {
+if (!ruhig && fein) {
   lenis = new Lenis({ lerp: 0.1 });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
@@ -49,7 +52,10 @@ $$('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
   if (!ziel) return;
   e.preventDefault();
   if (lenis) lenis.scrollTo(id === '#top' ? 0 : ziel, { duration: 1.4 });
-  else (id === '#top' ? window.scrollTo(0, 0) : ziel.scrollIntoView());
+  else {
+    const behavior = ruhig ? 'auto' : 'smooth';
+    if (id === '#top') window.scrollTo({ top: 0, behavior }); else ziel.scrollIntoView({ behavior });
+  }
   if (id !== '#top') { ziel.setAttribute('tabindex', '-1'); ziel.focus({ preventScroll: true }); }
 }));
 
@@ -159,8 +165,12 @@ if (!berg) {
 }
 
 /* ---------- Abend wird Nacht: Scroll ist die Zeit ---------- */
+// --night nur am Himmel setzen: am Wurzelelement würde jeder Scroll-Schritt die ganze Seite neu berechnen
+const himmel = $('.sky');
+let nachtWert = '';
 const setNight = (v) => {
-  root.style.setProperty('--night', v.toFixed(3));
+  const t = v.toFixed(3);
+  if (t !== nachtWert) { nachtWert = t; himmel.style.setProperty('--night', t); }
   if (berg) berg.state.nightTarget = v;
 };
 ScrollTrigger.create({
