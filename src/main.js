@@ -74,33 +74,19 @@ const cursor = fein ? zeiger($('.zeiger'), $$('[data-cursor]')) : null;
 const canvas = $('.world');
 const saveData = navigator.connection?.saveData;
 let berg = null;
-const seedAusUrl = (() => {
-  const n = parseInt(new URLSearchParams(location.search).get('berg') || '', 10);
-  return n >= 1 && n <= 900 ? n : undefined;
-})();
-const seedAnzeige = $('[data-seed]');
-const zeigeSeed = (n) => {
-  seedAnzeige.textContent = String(n).padStart(3, '0');
-  try {
-    const u = new URL(location.href); u.searchParams.set('berg', n);
-    history.replaceState(null, '', u);
-  } catch { /* egal */ }
-};
 
 if (canWebGL() && !saveData) {
   try {
-    berg = createTerrain(canvas, { seed: seedAusUrl });
+    berg = createTerrain(canvas);
   } catch (err) { berg = null; }
 }
 if (!berg) {
   canvas.hidden = true;
   $('.world-still').hidden = false;
-  $('.hero__seed').hidden = true;
   $('[data-neuer-berg]').hidden = true;
   $$('[data-cursor]').forEach((f) => f.removeAttribute('data-cursor'));
 } else {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); berg.stop(); canvas.hidden = true; $('.world-still').hidden = false; });
-  zeigeSeed(berg.state.seed);
 
   // Sichtbar nur in Hero und Finale, sonst schläft das Canvas
   const sichtbar = new Set();
@@ -133,10 +119,9 @@ if (!berg) {
   // Klick baut einen neuen Berg, die Welle startet dort, wo geklickt wurde
   let laeuft = false;
   const neu = (nx, ny) => {
-    const n = berg.regenerate({ nx, ny, onDone: () => { laeuft = false; cursor?.reset(); } });
+    berg.regenerate({ nx, ny, onDone: () => { laeuft = false; cursor?.reset(); } });
     laeuft = true;
     cursor?.setLabel('Wird gebaut');
-    zeigeSeed(n);
   };
   $$('.hero__stage, .finale__stage').forEach((f) => f.addEventListener('click', (e) => {
     neu(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1));
@@ -153,14 +138,13 @@ if (!berg) {
     berg?.intro();
   } else {
     gsap.set('.hero__sciro .zeile__in', { yPercent: 108 });
-    gsap.set(['.hero__studios', '.hero__foot', '.hero__seed', '.nav'], { autoAlpha: 0 });
+    gsap.set(['.hero__studios', '.hero__foot', '.nav'], { autoAlpha: 0 });
     gsap.set('.hero__foot', { y: 24 });
     tl.add(() => berg?.intro(), 0.05)
       .to('.hero__sciro .zeile__in', { yPercent: 0, duration: 1.5 }, 0.35)
       .to('.hero__studios', { autoAlpha: 1, duration: 1.2 }, 0.9)
       .to('.nav', { autoAlpha: 1, duration: 1 }, 1.0)
-      .to('.hero__foot', { autoAlpha: 1, y: 0, duration: 1.2 }, 1.1)
-      .to('.hero__seed', { autoAlpha: 1, duration: 1 }, 1.4);
+      .to('.hero__foot', { autoAlpha: 1, y: 0, duration: 1.2 }, 1.1);
   }
 }
 
@@ -204,10 +188,14 @@ ScrollTrigger.create({
     ScrollTrigger.create({
       trigger: p, start: 'top 82%', end: 'bottom 38%', scrub: true,
       onUpdate: (s) => {
+        // Nur Wörter anfassen, deren Zustand wechselt: sonst rechnet der Browser bei jedem Scroll-Schritt den ganzen Absatz neu
         const n = s.progress * (spans.length + 1.5);
         spans.forEach((sp, i) => {
-          sp.classList.toggle('ist-hell', i < n - 1.5);
-          sp.classList.toggle('ist-glut', i < n && i >= n - 1.5);
+          const z = i < n - 1.5 ? 2 : i < n ? 1 : 0;
+          if (sp._z === z) return;
+          sp._z = z;
+          sp.classList.toggle('ist-hell', z === 2);
+          sp.classList.toggle('ist-glut', z === 1);
         });
       },
     });
@@ -222,8 +210,11 @@ ScrollTrigger.create({
   const hs = ridgeHeights(31, n);
   const start = hs.map((h) => 100 - (8 + h * 30));
   const mitte = hs.map((h) => 100 - (34 + h * 52));
+  let letztesP = -1, pauseWeg = null;
   const setze = (p) => {
     // p: 0 kleiner Grat am unteren Rand, 0.5 großer Grat, 1 ganzes Bild
+    if (Math.abs(p - letztesP) < 0.0015) return; // gleiche Form nicht neu zeichnen
+    letztesP = p;
     const e = p < 0.5 ? p / 0.5 : (p - 0.5) / 0.5;
     const pts = hs.map((_, i) => {
       const x = (i / n) * 100;
@@ -232,7 +223,7 @@ ScrollTrigger.create({
     });
     bild.style.clipPath = `polygon(0% 100%, ${pts.join(', ')}, 100% 100%)`;
     // Der Pause-Knopf gehört zum Bild: erst da, wenn das Bild den Platz füllt
-    pause.classList.toggle('ist-weg', p < 0.85);
+    if (pauseWeg !== p < 0.85) { pauseWeg = p < 0.85; pause.classList.toggle('ist-weg', pauseWeg); }
   };
   const text = ['.buehne__titel .zeile__in', '.buehne__lead', '.buehne__text .knopf'];
 
@@ -245,8 +236,8 @@ ScrollTrigger.create({
     const mm = gsap.matchMedia();
     mm.add({ gross: '(min-width: 768px)', kleinB: '(max-width: 767px)' }, (ctx) => {
       const { gross } = ctx.conditions;
-      ScrollTrigger.create({ trigger: '.buehne', start: 'top bottom', end: 'top top', scrub: true, onUpdate: (s) => { p1 = s.progress; update(); } });
       if (gross) {
+        ScrollTrigger.create({ trigger: '.buehne', start: 'top bottom', end: 'top top', scrub: true, onUpdate: (s) => { p1 = s.progress; update(); } });
         gsap.set('.buehne__titel .zeile__in', { yPercent: 108 });
         gsap.set(['.buehne__lead', '.buehne__text .knopf'], { autoAlpha: 0, y: 20 });
         const tl = gsap.timeline({
@@ -275,7 +266,7 @@ ScrollTrigger.create({
   stand();
   new IntersectionObserver(([e]) => {
     if (e.isIntersecting && !angehalten) v.play().catch(() => {}); else v.pause();
-  }, { threshold: 0.15 }).observe($('.buehne'));
+  }, { rootMargin: '40% 0px' }).observe($('.buehne'));
   schalter.addEventListener('click', () => {
     angehalten = !angehalten; stand();
     if (angehalten) v.pause(); else v.play().catch(() => {});
@@ -316,7 +307,8 @@ ScrollTrigger.create({
       v.setAttribute('aria-hidden', 'true');
       v.src = w.dataset.clip;
       w.prepend(v);
-      if (!ruhig) new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { threshold: 0.5 }).observe(v);
+      // Anlaufen kurz bevor der Clip ins Bild kommt, nicht mittendrin
+      if (!ruhig) new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()), { rootMargin: '25% 0px' }).observe(v);
     });
   }
 }
@@ -329,8 +321,9 @@ $$('[data-kopieren]').forEach((b) => b.addEventListener('click', async () => {
   clearTimeout(b._t); b._t = setTimeout(() => { status.textContent = ''; }, 2400);
 }));
 
-/* ---------- Kleiner Gruß für Neugierige ---------- */
-console.log('%cSciro Studios', 'font: 700 16px sans-serif; color: #e1bbc9', '\nDieser Berg hat die Nummer ' + (berg?.state.seed ?? '?') + '. Häng ?berg=Nummer an die Adresse, dann sieht jeder denselben.');
-
-document.fonts?.ready.then(() => ScrollTrigger.refresh());
-addEventListener('load', () => ScrollTrigger.refresh());
+// Nach den Schriften einmal neu messen, aber nie mitten im Scrollen (das würde kurz haken), sondern wenn der Finger ruht
+document.fonts?.ready.then(() => {
+  if (scrollY < 4) { ScrollTrigger.refresh(); return; }
+  const spaeter = () => { ScrollTrigger.removeEventListener('scrollEnd', spaeter); ScrollTrigger.refresh(); };
+  ScrollTrigger.addEventListener('scrollEnd', spaeter);
+});

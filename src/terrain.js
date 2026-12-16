@@ -204,17 +204,26 @@ export function createTerrain(canvas, opts = {}) {
     running: false, morph: null, onSky: opts.onSky,
   };
 
+  // Feste Farben einmal anlegen: pro Bild entsteht kein neuer Speicher, also auch keine Aufräumpausen
+  const F = {
+    glowHell: new Color('#ffd6df'), glowTief: mixC(P.petal, P.orchid, 0.45),
+    schatten: mixC(P.indigo, P.violet, 0.34), lift: mixC(P.violet, P.indigo, 0.35),
+    fels: new Color('#8f8597'), schnee: new Color('#f7f0f5'),
+    nebelAbend: mixC(P.petal, P.orchid, 0.12), nebelNacht: mixC(P.indigo, P.violet, 0.15),
+  };
+  u.uRock.value.copy(F.fels);
+  let letzteNacht = -1, letztesLicht = -1;
   function setPalette(night) {
     // Abend (0) bis Nacht (1). Licht kommt von hinter der Kamera, wie beim echten Alpenglühen:
     // beleuchtete Flanken warm rosa, Schattenseiten kühl violett.
     const lowSun = 1 - state.light.y; // tiefer Zeiger = tiefere Sonne = rosiger
-    const glow = mixC(new Color('#ffd6df'), mixC(P.petal, P.orchid, 0.45), lowSun * 0.85);
-    u.uSunCol.value.copy(glow).multiplyScalar((1.25 - lowSun * 0.15) * (1 - night * 0.94));
-    u.uShadow.value.copy(mixC(mixC(P.indigo, P.violet, 0.34), P.night, night * 0.75));
-    u.uLift.value.copy(mixC(mixC(P.violet, P.indigo, 0.35), P.indigo, night * 0.9));
-    u.uRock.value.copy(new Color('#8f8597'));
-    u.uSnow.value.copy(new Color('#f7f0f5')).multiplyScalar(1 - night * 0.5);
-    u.uFog.value.copy(mixC(mixC(P.petal, P.orchid, 0.12), mixC(P.indigo, P.violet, 0.15), night));
+    if (Math.abs(night - letzteNacht) < 1e-4 && Math.abs(lowSun - letztesLicht) < 1e-4) return;
+    letzteNacht = night; letztesLicht = lowSun;
+    u.uSunCol.value.copy(F.glowHell).lerp(F.glowTief, lowSun * 0.85).multiplyScalar((1.25 - lowSun * 0.15) * (1 - night * 0.94));
+    u.uShadow.value.copy(F.schatten).lerp(P.night, night * 0.75);
+    u.uLift.value.copy(F.lift).lerp(P.indigo, night * 0.9);
+    u.uSnow.value.copy(F.schnee).multiplyScalar(1 - night * 0.5);
+    u.uFog.value.copy(F.nebelAbend).lerp(F.nebelNacht, night);
     u.uFogDensity.value = 0.0046 - night * 0.0012;
   }
 

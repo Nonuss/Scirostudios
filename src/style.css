@@ -169,11 +169,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .hero__lead { font-size: clamp(1.05rem, 1.35vw, 1.3rem); line-height: 1.45; max-width: 28ch; text-wrap: pretty; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
-.hero__seed {
-  position: absolute; z-index: 4; right: var(--rand); bottom: clamp(28px, 6vh, 64px);
-  color: var(--leise); display: flex; gap: 8px; align-items: baseline;
-}
-.hero__seed [data-seed] { color: var(--papier); min-width: 3ch; }
 
 /* ---------- Grat als Abschnittskante ---------- */
 .grat { position: absolute; left: 0; right: 0; height: clamp(70px, 11vw, 190px); pointer-events: none; }
@@ -337,7 +332,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .hero__sciro { font-size: 27vw; }
   .hero__studios { font-size: 0.72rem; letter-spacing: 0.5em; }
   .hero__foot { right: var(--rand); bottom: calc(24px + env(safe-area-inset-bottom)); }
-  .hero__seed { top: calc(var(--nav-h) + 16px); bottom: auto; right: var(--rand); }
   .hero__actions .knopf { flex: 1 1 auto; justify-content: center; }
   .welten { grid-template-columns: 1fr; }
   .welten__titel { position: static; }
