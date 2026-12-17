@@ -145,7 +145,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .fuell-kreis { position: absolute; border-radius: 50%; background: var(--fuell); transform: scale(0); }
 
 /* ---------- Hero ---------- */
-.hero { position: relative; min-height: 100dvh; }
+/* svh statt dvh: dvh wächst am Handy in Stufen, während die Adressleiste einfährt, und ließ Text und Knöpfe springen */
+.hero { position: relative; min-height: 100vh; min-height: 100svh; }
 .hero__word {
   position: absolute; z-index: 1; left: 0; right: 0;
   top: calc(var(--nav-h) + 3vh);
@@ -194,7 +195,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* ---------- Spiel: Bühne ---------- */
 .spiel { position: relative; z-index: 5; background: var(--indigo); }
-.buehne { position: relative; height: 100dvh; min-height: 560px; overflow: hidden; }
+.buehne { position: relative; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; }
 .buehne__bild { position: absolute; inset: 0; clip-path: polygon(0% 100%, 100% 100%, 100% 100%, 0% 100%); will-change: clip-path; }
 .buehne__video { width: 100%; height: 100%; object-fit: cover; }
 .buehne__schleier { position: absolute; inset: 0; background:
@@ -298,7 +299,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 /* ---------- Finale: es wird Nacht ---------- */
-.finale { position: relative; min-height: 100dvh; display: flex; flex-direction: column; justify-content: flex-end; }
+.finale { position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; }
 .finale__word {
   position: absolute; z-index: 1; left: 0; right: 0; top: 11vh;
   font-family: var(--font-display); font-weight: 800; font-size: clamp(5rem, 25.5vw, 30rem); line-height: 0.92; letter-spacing: -0.055em;
@@ -369,8 +370,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .recht__fuss span { margin-right: auto; }
 
 /* ---------- Unterseite: 404 ---------- */
-.seite-fehler { min-height: 100dvh; overflow: hidden; }
-.fehler { position: relative; min-height: 100dvh; display: grid; align-content: end; padding: 0 var(--rand) clamp(32px, 7vh, 72px); }
+.seite-fehler { min-height: 100vh; min-height: 100svh; overflow: hidden; }
+.fehler { position: relative; min-height: 100vh; min-height: 100svh; display: grid; align-content: end; padding: 0 var(--rand) clamp(32px, 7vh, 72px); }
 .fehler__zahl { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--nav-h) + 2vh); text-align: center; pointer-events: none;
   font-family: var(--font-display); font-weight: 800; font-size: clamp(8rem, 36vw, 34rem); line-height: 0.9; letter-spacing: -0.06em; color: rgb(244 237 242 / 0.9); }
 .fehler__inhalt { position: relative; z-index: 4; display: grid; gap: 18px; justify-items: start; max-width: 34rem; }
